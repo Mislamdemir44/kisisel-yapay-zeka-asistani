@@ -4,6 +4,8 @@ Windows için, **kendi bilgisayarınızda çalışan** Türkçe sesli asistan. U
 
 ![Jarvis arayüzü](docs/arayuz.jpg)
 
+*Ekran görüntüsündeki sohbet yanıtı örnektir; yanıtlar kullandığınız modele göre değişir.*
+
 ## Neler yapabilir?
 
 - **Sohbet:** Ollama üzerindeki yerel modelle Türkçe konuşma; yanıt üretilirken cümle cümle seslendirme
