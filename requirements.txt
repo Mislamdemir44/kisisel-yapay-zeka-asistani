@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+httpx
+psutil
+numpy
+sounddevice
+soundfile
+faster-whisper
+piper-tts
