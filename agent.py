@@ -242,6 +242,8 @@ class Ctx:
 
     def tarayicida_ac(self, url: str) -> str:
         import webbrowser
+        if not url.lower().startswith(("http://", "https://")):
+            return "Yalnızca http ve https adresleri açılabilir."
         webbrowser.open(url)
         return "Tarayıcıda açıldı."
 
@@ -485,7 +487,7 @@ def codegen_aider(task: str, ctx: "Ctx") -> str | None:
     cmd = [exe, "--model", f"ollama_chat/{CODE_MODEL}", "--model-settings-file",
            str(folder / ".aider.model.settings.yml"), "--edit-format", "whole",
            "--no-git", "--yes-always", "--no-show-model-warnings", "--no-check-update",
-           "--no-pretty", "--no-stream", "--no-auto-commits", "--message", prompt]
+           "--no-pretty", "--no-stream", "--no-suggest-shell-commands", "--no-auto-commits", "--message", prompt]
     log.info("aider başlıyor: %s", " ".join(cmd[:6]))
     try:
         p = subprocess.Popen(cmd, cwd=str(folder), env=env, stdout=subprocess.PIPE,

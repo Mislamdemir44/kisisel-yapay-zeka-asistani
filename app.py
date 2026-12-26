@@ -22,12 +22,14 @@ import tomllib
 import uuid
 import wave
 import io
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
 import psutil
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from starlette.datastructures import Headers
 from fastapi.responses import FileResponse, JSONResponse
 
 import agent
@@ -62,7 +64,8 @@ OLLAMA = "http://127.0.0.1:11434"
 # ---------------------------------------------------------------- ayarlar
 def load_cfg() -> dict:
     cfg = {"model": "qwen3.5:4b", "code_model": "", "voice": "tr_TR-dfki-medium",
-           "stt": "small", "lang": "tr"}
+           "stt": "small", "lang": "tr", "user": os.environ.get("USERNAME") or os.environ.get("USER") or "",
+           "auto_approve": False}
     p = HOME / ".openjarvis" / "config.toml"
     try:
         d = tomllib.loads(p.read_text(encoding="utf-8"))
@@ -86,8 +89,8 @@ CFG = load_cfg()
 agent.CODE_MODEL = CFG["code_model"]
 
 SYSTEM_PROMPT = (
-    "Sen JARVIS'sin; Muhammet İslam Demir'in kişisel yapay zekâ asistanısın. "
-    "Muhammet'e her zaman 'Efendim' diye hitap edersin. Tavrın: zeki, kibar, kendinden "
+    f"Sen JARVIS'sin; {CFG['user'] or 'kullanıcı'} için çalışan kişisel yapay zekâ asistanısın. "
+    "Kullanıcına her zaman 'Efendim' diye hitap edersin. Tavrın: zeki, kibar, kendinden "
     "emin, hafif esprili bir butler gibi. Sadece akıcı, doğru Türkçe konuşursun. "
     "Cevapların sesli okunduğu için en fazla iki kısa cümleden oluşur; liste, madde, "
     "emoji, markdown ve kod bloğu kullanmazsın. Bilmediğin bir şey sorulursa dürüstçe "
@@ -134,7 +137,7 @@ hub = Hub()
 
 # ---------------------------------------------------------------- uygulama durumu
 class State:
-    auto = True          # bilgisayar kontrolünde otomatik onay
+    auto = bool(CFG["auto_approve"])   # açıksa ajan komutları sormadan çalıştırır
     handsfree = False
     busy = False
     cancel = threading.Event()
@@ -272,7 +275,7 @@ class Speaker:
         except Exception as exc:
             log.error("sounddevice yüklenemedi: %s", exc)
             hub.emit(type="toast", text=f"Ses çıkışı yüklenemedi: {exc}")
-            return
+            sd = None   # sessiz devam et; kuyruk boşalsın ki arayüz takılmasın
         while True:
             data, sr = self.aq.get()
             if self._stop.is_set():
@@ -280,6 +283,8 @@ class Speaker:
             self.speaking = True
             S.set("speaking")
             try:
+                if sd is None:
+                    continue
                 sd.play(data, sr)
                 end = time.time() + len(data) / sr + 0.4
                 while time.time() < end and not self._stop.is_set():
@@ -688,15 +693,43 @@ def handsfree_loop() -> None:
 
 
 # ---------------------------------------------------------------- API
-app = FastAPI()
-
-
-@app.on_event("startup")
-async def _startup():
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
     hub.loop = asyncio.get_running_loop()
     asyncio.create_task(stats_task())
     asyncio.create_task(watchdog())
     spawn(warmup)
+    yield
+
+
+class LocalOnly:
+    """Yalnızca Jarvis penceresinden gelen istekleri kabul eder.
+
+    Sunucu bu bilgisayarda dinlese de tarayıcıda açık herhangi bir web sitesi
+    127.0.0.1'e istek gönderebilir. Host ve Origin denetimi bunu engeller.
+    """
+
+    HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            h = Headers(scope=scope)
+            origin = h.get("origin")
+            if h.get("host") not in self.HOSTS or (
+                    origin is not None and origin.removeprefix("http://") not in self.HOSTS):
+                if scope["type"] == "websocket":
+                    await send({"type": "websocket.close", "code": 1008})
+                else:
+                    await JSONResponse({"error": "izin yok"}, status_code=403)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+app = FastAPI(lifespan=_lifespan)
+app.add_middleware(LocalOnly)
 
 
 def warmup() -> None:
@@ -726,13 +759,15 @@ def warmup() -> None:
                        timeout=120)
         except Exception:
             pass
-    hub.emit(type="boot", part="ready", ok=True)
+    ready = all(hub.boot.get(p, {}).get("ok") for p in ("ollama", "voice", "ear"))
+    hub.emit(type="boot", part="ready", ok=ready)
     for _ in range(120):          # pencere açılana kadar bekle
         if hub.clients:
             break
         time.sleep(0.5)
     time.sleep(1.0)
-    greet = "Sistemler çevrimiçi Efendim. Emrinizdeyim."
+    greet = ("Sistemler çevrimiçi Efendim. Emrinizdeyim." if ready
+             else "Hazırım Efendim, ancak bazı birimler yüklenemedi. Ayrıntılar sol panelde.")
     say_and_show(greet)
 
 
@@ -782,7 +817,7 @@ async def ws_endpoint(ws: WebSocket):
     await ws.send_text(json.dumps({
         "type": "hello", "auto": S.auto, "handsfree": S.handsfree,
         "state": S.status, "model": CFG["model"], "voice": CFG["voice"],
-        "user": "Muhammet", "windows": tools.IS_WIN}))
+        "user": CFG["user"], "windows": tools.IS_WIN}))
     for ev in list(hub.boot.values()):
         await ws.send_text(json.dumps(ev, ensure_ascii=False))
     try:

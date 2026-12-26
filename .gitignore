@@ -6,3 +6,4 @@ ayar.json
 *.log
 *.onnx
 *.onnx.json
+.pytest_cache/

@@ -337,9 +337,9 @@ def plan(text: str) -> Optional[Plan]:
         return Plan("stats", "Sistem durumunu oku", "safe", stats_text)
 
     # not al
-    m = re.match(r"(?:not al|not et|not yaz)\s+(.+)", n)
-    if m:
-        note = m.group(1)
+    m = re.match(r"\s*(?:jarvis[\s,]+)?not\s+(?:al|et|yaz)\s*[:,]?\s+(.+)", text, re.I | re.S)
+    if m:   # notu kullanıcının yazdığı gibi sakla (Türkçe harfler ve noktalama kaybolmasın)
+        note = m.group(1).strip()
         return Plan("note", f"Not kaydet: {note}", "safe", lambda: _note(note))
 
     # youtube

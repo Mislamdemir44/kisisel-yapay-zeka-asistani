@@ -11,7 +11,7 @@ echo.
 echo [2/3] Kod modeli indiriliyor (qwen2.5-coder:7b, yaklasik 4.7 GB)...
 ollama pull qwen2.5-coder:7b
 if errorlevel 1 ( echo HATA: Model indirilemedi. & pause & exit /b 1 )
-echo {"code_model": "qwen2.5-coder:7b"}> "%~dp0ayar.json"
+if not exist "%~dp0ayar.json" echo {"code_model": "qwen2.5-coder:7b"}> "%~dp0ayar.json"
 echo.
 echo [3/3] Tamam. Jarvis'i yeniden baslatin.
 echo.

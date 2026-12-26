@@ -148,7 +148,7 @@ body.listening .mic{border-color:var(--ok);box-shadow:0 0 22px var(--ok);animati
     <div class="clock"><b id="clk">--:--:--</b><span id="dat"></span></div>
     <div class="sp"></div>
     <div class="chip"><span class="dot" id="sysdot"></span><span id="sysTxt">BAŞLATILIYOR</span></div>
-    <div class="chip" id="cmdr">KOMUTAN&nbsp;&nbsp;<b>Muhammet</b></div>
+    <div class="chip" id="cmdr">KOMUTAN&nbsp;&nbsp;<b id="user"></b></div>
   </header>
 
   <main>
@@ -222,7 +222,7 @@ body.listening .mic{border-color:var(--ok);box-shadow:0 0 22px var(--ok);animati
     <div class="status"><b id="stateTxt">HAZIR</b><span id="stateSub">Mikrofona tıklayıp konuşun</span></div>
     <canvas id="wave"></canvas>
     <div class="tog" id="t-hf" onclick="toggle('hf')"><span class="sw"></span>Eller serbest</div>
-    <div class="tog on" id="t-auto" onclick="toggle('auto')"><span class="sw"></span>Otomatik onay</div>
+    <div class="tog" id="t-auto" onclick="toggle('auto')"><span class="sw"></span>Otomatik onay</div>
     <div class="inp"><input id="txt" placeholder="Komut, proje fikri veya araştırma konusu…" autocomplete="off"><button onclick="sendTxt()">GÖNDER</button></div>
   </footer>
 </div>
@@ -237,7 +237,7 @@ const post=(u,b)=>fetch(u,{method:"POST",headers:{"Content-Type":"application/js
 const cmd=t=>post("/api/text",{text:t});
 let perfT=null,perfF=null,dropped=false;
 function updPerf(){$("m-perf").textContent=(perfF!==null?"ilk yanıt "+perfF+" sn":"")+(perfT!==null?" · "+perfT+" tok/sn":"")}
-let state="idle",level=0,cur=null,auto=true,hf=false;
+let state="idle",level=0,cur=null,auto=false,hf=false;
 
 /* saat */
 const GUN=["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"],
@@ -298,7 +298,7 @@ function connect(){
   ws.onopen=()=>{retry=0;if(dropped)location.reload()};
   ws.onclose=()=>{dropped=true;$("sysdot").className="dot bad";$("sysTxt").textContent="BAĞLANTI YOK";setTimeout(connect,Math.min(5000,500*++retry))};
   ws.onmessage=e=>{const m=JSON.parse(e.data);switch(m.type){
-    case"hello":applySettings(m.auto,m.hf||m.handsfree);setState(m.state);$("m-model").textContent=m.model;$("m-voice").textContent=m.voice.replace("tr_TR-","");
+    case"hello":applySettings(m.auto,m.hf||m.handsfree);setState(m.state);$("user").textContent=m.user;$("cmdr").style.display=m.user?"":"none";$("m-model").textContent=m.model;$("m-voice").textContent=m.voice.replace("tr_TR-","");
       if(!m.windows)toast("Not: Bu bilgisayar Windows değil, bilgisayar kontrolü kısıtlı.");break;
     case"state":setState(m.state);break;
     case"settings":applySettings(m.auto,m.handsfree);break;
@@ -317,7 +317,7 @@ function connect(){
     case"toast":toast(m.text);break;
     case"transcribing":$("stateSub").textContent="Sesiniz yazıya çevriliyor…";break;
     case"boot":{const map={ollama:"d-ollama",voice:"d-voice",ear:"d-ear"};
-      if(m.part==="ready"){$("sysdot").className="dot ok";$("sysTxt").textContent="TÜM SİSTEMLER ÇEVRİMİÇİ";break}
+      if(m.part==="ready"){$("sysdot").className="dot "+(m.ok?"ok":"bad");$("sysTxt").textContent=m.ok?"TÜM SİSTEMLER ÇEVRİMİÇİ":"BAZI BİRİMLER EKSİK";break}
       const d=$(map[m.part]);d.className="dot"+(m.ok===true?" ok":m.ok===false?" bad":"");
       if(m.ok===false&&m.err)toast(m.part+": "+m.err.slice(0,140));
       $("sysTxt").textContent="BAŞLATILIYOR…";break}

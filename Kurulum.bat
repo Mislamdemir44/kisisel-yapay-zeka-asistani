@@ -18,7 +18,7 @@ echo.
 set /p KOD=[3/3] Kod yazma icin daha guclu ucretsiz model indirilsin mi (yaklasik 4.7 GB)? (E/H): 
 if /i "%KOD%"=="E" (
   ollama pull qwen2.5-coder:7b
-  echo {"code_model": "qwen2.5-coder:7b"}> "%HERE%ayar.json"
+  if not exist "%HERE%ayar.json" echo {"code_model": "qwen2.5-coder:7b"}> "%HERE%ayar.json"
   echo      Kod modeli ayarlandi.
 )
 echo.

@@ -2,6 +2,8 @@
 
 Windows için, **kendi bilgisayarınızda çalışan** Türkçe sesli asistan. Uygulama içindeki adı Jarvis. Türkçe konuşmayı anlar, sesli yanıt verir, bilgisayarı kontrol eder, araştırma yapar ve kod projesi üretir. API anahtarı gerekmez.
 
+![Jarvis arayüzü](docs/arayuz.jpg)
+
 ## Neler yapabilir?
 
 - **Sohbet:** Ollama üzerindeki yerel modelle Türkçe konuşma; yanıt üretilirken cümle cümle seslendirme
@@ -35,13 +37,20 @@ Windows için, **kendi bilgisayarınızda çalışan** Türkçe sesli asistan. U
 Başka model kullanmak için bu klasöre `ayar.json` ekleyin:
 
 ```json
-{"model": "qwen3.5:4b", "code_model": "qwen2.5-coder:7b"}
+{"model": "qwen3.5:4b", "code_model": "qwen2.5-coder:7b", "user": "Adınız", "auto_approve": false}
+```
+
+## Testler
+
+```bash
+pip install fastapi httpx psutil uvicorn websockets pytest
+pytest
 ```
 
 ## Güvenlik
 
-- Sunucu yalnızca `127.0.0.1` adresinde dinler. Kimlik doğrulaması yoktur; dışarıya açmayın.
-- **Otomatik onay varsayılan olarak açıktır:** ajan, ürettiği komutları sormadan çalıştırabilir. Arayüzden kapatabilirsiniz. Bilgisayarı kapatma, yeniden başlatma ve uyku her zaman onay ister.
+- Sunucu yalnızca `127.0.0.1` adresinde dinler. Başka web sitelerinden gelen istekler Host ve Origin denetimiyle reddedilir. Kimlik doğrulaması yoktur; dışarıya açmayın.
+- **Otomatik onay varsayılan olarak kapalıdır:** ajan bir komut çalıştırmadan önce sorar. Arayüzden veya `ayar.json` içinden açabilirsiniz. Bilgisayarı kapatma, yeniden başlatma ve uyku her zaman onay ister.
 - Dosya araçları `Jarvis-Projeler` klasörüyle sınırlıdır ve bazı tehlikeli komutlar engellenir. Bu bir korumalı alan (sandbox) değildir; çalıştırılan komutlar kullanıcı yetkilerinizle çalışır.
 - Konuşma ve model yereldir. Araştırma özelliği arama sorgularını DuckDuckGo, Bing ve Vikipedi'ye gönderir.
 
